@@ -1240,11 +1240,13 @@ func spawnKernelLocked(masque, alt []frontProxy, home []homeEntry, cc, warpFront
 		}
 		return fmt.Errorf("内核启动失败：%v", err)
 	}
-	if logFile != nil {
-		logFile.Close()
-	}
 	go func() {
 		err := cmd.Wait()
+		if logFile != nil {
+			if closeErr := logFile.Close(); closeErr != nil {
+				fmt.Fprintf(kernelLogMem, "内核日志文件关闭失败：%v\n", closeErr)
+			}
+		}
 		guardian.mu.Lock()
 		if guardian.cmd == cmd {
 			if err != nil {
