@@ -35,7 +35,7 @@ private struct APIResponse: Decodable {
 @MainActor
 final class GuardianModel: ObservableObject {
     @Published var status = GuardianStatus(
-        warpOn: false, warpStarting: false, warpPct: 0, warpPhase: nil, warpError: nil,
+        warpOn: false, warpStarting: false, warpPct: 0, warpPhase: nil, warpError: nil, warpExitIP: nil,
         homeOn: false, homeStarting: false, homePct: 0, homePhase: nil, lastError: nil,
         currentHome: nil, currentIP: nil, exitIP: nil, takeoverMode: "sysproxy",
         modeStatus: nil, routeMode: "smart", firstRun: true, canHome: false,
