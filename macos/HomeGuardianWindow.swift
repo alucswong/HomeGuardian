@@ -1,6 +1,63 @@
 import AppKit
 import SwiftUI
 
+struct WarpEndpoint: Decodable, Identifiable {
+    let name: String
+    let delay: Int
+    let ok: Bool
+    let note: String
+    let recommended: Bool
+    let current: Bool
+
+    var id: String { name }
+
+    var label: String {
+        var value = name
+        if recommended { value += " · 推荐" }
+        if current { value += " · 当前" }
+        if ok { value += " · \(delay) ms" }
+        return value
+    }
+}
+
+struct HomeNode: Decodable, Identifiable {
+    let ip: String
+    let operatorName: String?
+    let ping: Int
+    let recommended: Bool
+
+    var id: String { ip }
+
+    enum CodingKeys: String, CodingKey {
+        case ip, ping, recommended
+        case operatorName = "operator"
+    }
+
+    var label: String {
+        var value = ip
+        if let operatorName, !operatorName.isEmpty { value += " · \(operatorName)" }
+        if recommended { value += " · 推荐" }
+        if ping > 0 { value += " · 约 \(ping) ms" }
+        return value
+    }
+}
+
+struct HomeCountry: Decodable, Identifiable {
+    let cc: String
+    let label: String
+    let count: Int
+    let nodes: [HomeNode]
+
+    var id: String { cc }
+    var pickerLabel: String { "\(label)（\(count)）" }
+}
+
+struct HomePreload: Decodable {
+    let loading: Bool
+    let updatedAt: String?
+    let countries: [HomeCountry]
+}
+
 struct GuardianStatus: Decodable {
     let warpOn: Bool?
     let warpStarting: Bool?
@@ -8,10 +65,16 @@ struct GuardianStatus: Decodable {
     let warpPhase: String?
     let warpError: String?
     let warpExitIP: String?
+    let warpFront: String?
     let warpResults: [String]?
     let endpointInfo: String?
     let masqueReg: String?
     let psiphonNote: String?
+    let endpointRank: [WarpEndpoint]?
+    let manualEndpoint: String?
+    let homePreload: HomePreload?
+    let country: String?
+    let preferredHomeIP: String?
     let homeOn: Bool?
     let homeStarting: Bool?
     let homePct: Int?
@@ -40,7 +103,9 @@ private struct APIResponse: Decodable {
 final class GuardianModel: ObservableObject {
     @Published var status = GuardianStatus(
         warpOn: false, warpStarting: false, warpPct: 0, warpPhase: nil, warpError: nil, warpExitIP: nil,
+        warpFront: nil,
         warpResults: [], endpointInfo: nil, masqueReg: nil, psiphonNote: nil,
+        endpointRank: [], manualEndpoint: nil, homePreload: nil, country: "JP", preferredHomeIP: nil,
         homeOn: false, homeStarting: false, homePct: 0, homePhase: nil, lastError: nil,
         currentHome: nil, currentIP: nil, exitIP: nil, takeoverMode: "sysproxy",
         modeStatus: nil, routeMode: "smart", firstRun: true, canHome: false,
@@ -50,9 +115,13 @@ final class GuardianModel: ObservableObject {
     @Published var alertMessage: String?
     @Published var connectionError: String?
     @Published var isBusy = false
+    @Published var selectedWarpEndpoint = ""
+    @Published var selectedHomeCountry = "JP"
+    @Published var selectedHomeIP = ""
 
     private let baseURL: URL
     private let session: URLSession
+    private var initializedSelections = false
 
     init(baseURL: URL) {
         self.baseURL = baseURL
@@ -67,6 +136,12 @@ final class GuardianModel: ObservableObject {
             do {
                 let data = try await request(path: "/api/guardian/status")
                 status = try JSONDecoder().decode(GuardianStatus.self, from: data)
+                if !initializedSelections {
+                    selectedWarpEndpoint = status.manualEndpoint ?? status.warpFront ?? ""
+                    selectedHomeCountry = status.country ?? "JP"
+                    selectedHomeIP = status.preferredHomeIP ?? ""
+                    initializedSelections = true
+                }
                 connectionError = nil
             } catch {
                 connectionError = "无法连接本机服务：\(error.localizedDescription)"
@@ -93,8 +168,14 @@ final class GuardianModel: ObservableObject {
         guard agreedToDisclaimer else { return }
         let path = status.homeOn == true || status.homeStarting == true
             ? "/api/guardian/home/stop"
-            : "/api/guardian/home/start?cc=JP"
+            : homeStartPath()
         Task { await perform(path: path) }
+    }
+
+    func selectWarpEndpoint(_ name: String) {
+        guard !name.isEmpty else { return }
+        selectedWarpEndpoint = name
+        Task { await perform(path: "/api/guardian/warp/select", body: ["name": name]) }
     }
 
     func setTakeoverMode(_ mode: String) {
@@ -129,6 +210,10 @@ final class GuardianModel: ObservableObject {
 
     func refreshEndpoints() {
         Task { await perform(path: "/api/guardian/warp/refresh") }
+    }
+
+    func refreshHomeNodes() {
+        Task { await perform(path: "/api/guardian/home/refresh") }
     }
 
     func copyDiagnosticReport() {
@@ -202,6 +287,17 @@ final class GuardianModel: ObservableObject {
             throw NativeAPIError.httpFailure(response.statusCode, detail)
         }
         return data
+    }
+
+    private func homeStartPath() -> String {
+        var components = URLComponents(url: baseURL.appendingPathComponent("api/guardian/home/start"),
+                                       resolvingAgainstBaseURL: false)
+        var items = [URLQueryItem(name: "cc", value: selectedHomeCountry)]
+        if !selectedHomeIP.isEmpty {
+            items.append(URLQueryItem(name: "node", value: selectedHomeIP))
+        }
+        components?.queryItems = items
+        return components?.url?.absoluteString ?? "/api/guardian/home/start?cc=JP"
     }
 }
 
@@ -323,6 +419,25 @@ private struct MainView: View {
                     actionTitle: model.status.warpOn == true || model.status.warpStarting == true ? "断开" : "连接",
                     action: model.toggleWarp
                 )
+                HStack(spacing: 12) {
+                    Picker("WARP 节点", selection: Binding(
+                        get: { model.selectedWarpEndpoint },
+                        set: { model.selectWarpEndpoint($0) }
+                    )) {
+                        ForEach(model.status.endpointRank ?? []) { endpoint in
+                            Text(endpoint.label).tag(endpoint.name)
+                        }
+                    }
+                    .disabled(model.status.warpStarting == true || model.status.endpointRank?.isEmpty != false)
+                    Button("刷新节点", action: model.refreshEndpoints)
+                        .disabled(model.isBusy || model.status.warpStarting == true)
+                }
+                .padding(.horizontal, 8)
+                Text(model.status.warpOn == true
+                     ? "切换会立即测试所选端点；失败时会保留原端点。"
+                     : "连接时优先使用所选端点。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
                 connectionCard(
                     title: "连接 ② · 住宅守护",
@@ -338,6 +453,38 @@ private struct MainView: View {
                     action: model.toggleHome
                 )
                 .disabled(model.status.canHome == false && model.status.warpOn != true)
+                let homeCountries = model.status.homePreload?.countries ?? []
+                let selectedCountry = homeCountries.first { $0.cc == model.selectedHomeCountry }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Picker("住宅国家", selection: $model.selectedHomeCountry) {
+                            ForEach(homeCountries) { country in
+                                Text(country.pickerLabel).tag(country.cc)
+                            }
+                        }
+                        .disabled(model.status.homeOn == true || model.status.homeStarting == true)
+                        .onChange(of: model.selectedHomeCountry) { _ in
+                            model.selectedHomeIP = ""
+                        }
+                        Picker("住宅节点", selection: $model.selectedHomeIP) {
+                            Text("自动选择最快").tag("")
+                            ForEach(selectedCountry?.nodes ?? []) { node in
+                                Text(node.label).tag(node.ip)
+                            }
+                        }
+                        .disabled(model.status.homeOn == true || model.status.homeStarting == true)
+                        Button("刷新节点", action: model.refreshHomeNodes)
+                            .disabled(model.isBusy || model.status.homeStarting == true)
+                    }
+                    Text(model.status.homeOn == true
+                         ? "住宅连接已锁定当前节点；断开后可选择其他国家或节点。"
+                         : (model.selectedHomeIP.isEmpty
+                            ? "将自动选择该国家的可用节点；也可指定节点后再连接。"
+                            : "下次连接将优先拨号：\(model.selectedHomeIP)"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 8)
 
                 if model.status.firstRun == true {
                     VStack(alignment: .leading, spacing: 10) {
