@@ -8,6 +8,10 @@ struct GuardianStatus: Decodable {
     let warpPhase: String?
     let warpError: String?
     let warpExitIP: String?
+    let warpResults: [String]?
+    let endpointInfo: String?
+    let masqueReg: String?
+    let psiphonNote: String?
     let homeOn: Bool?
     let homeStarting: Bool?
     let homePct: Int?
@@ -36,6 +40,7 @@ private struct APIResponse: Decodable {
 final class GuardianModel: ObservableObject {
     @Published var status = GuardianStatus(
         warpOn: false, warpStarting: false, warpPct: 0, warpPhase: nil, warpError: nil, warpExitIP: nil,
+        warpResults: [], endpointInfo: nil, masqueReg: nil, psiphonNote: nil,
         homeOn: false, homeStarting: false, homePct: 0, homePhase: nil, lastError: nil,
         currentHome: nil, currentIP: nil, exitIP: nil, takeoverMode: "sysproxy",
         modeStatus: nil, routeMode: "smart", firstRun: true, canHome: false,
@@ -120,6 +125,26 @@ final class GuardianModel: ObservableObject {
 
     func recoverNetwork() {
         Task { await perform(path: "/api/guardian/recover") }
+    }
+
+    func refreshEndpoints() {
+        Task { await perform(path: "/api/guardian/warp/refresh") }
+    }
+
+    func copyDiagnosticReport() {
+        Task {
+            do {
+                let data = try await request(path: "/api/guardian/bug-report")
+                guard let report = String(data: data, encoding: .utf8), !report.isEmpty else {
+                    throw NativeAPIError.invalidResponse
+                }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(report, forType: .string)
+                alertMessage = "已复制脱敏诊断报告。报告不含密钥或订阅链接，可粘贴给技术支持。"
+            } catch {
+                alertMessage = "生成诊断报告失败：\(error.localizedDescription)"
+            }
+        }
     }
 
     private func perform(
@@ -328,12 +353,51 @@ private struct MainView: View {
                     .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 14))
                 }
 
-                if let error = model.status.warpError ?? model.status.lastError, !error.isEmpty {
-                    Label(error, systemImage: "exclamationmark.circle.fill")
-                        .foregroundStyle(.red)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                let errors = [model.status.warpError, model.status.lastError]
+                    .compactMap { $0 }
+                    .filter { !$0.isEmpty }
+                    .reduce(into: [String]()) { result, error in
+                        if !result.contains(error) { result.append(error) }
+                    }
+                if !errors.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(errors, id: \.self) { error in
+                            Label(error, systemImage: "exclamationmark.circle.fill")
+                                .foregroundStyle(.red)
+                        }
+                        if let note = model.status.psiphonNote, !note.isEmpty {
+                            Text(note)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        DisclosureGroup("端点与网络诊断") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let account = model.status.masqueReg, !account.isEmpty {
+                                    Text("MASQUE 状态：\(account)")
+                                }
+                                if let info = model.status.endpointInfo, !info.isEmpty {
+                                    Text(info)
+                                }
+                                ForEach(Array((model.status.warpResults ?? []).enumerated()), id: \.offset) { item in
+                                    Text(item.element)
+                                        .font(.caption.monospaced())
+                                        .textSelection(.enabled)
+                                }
+                                HStack {
+                                    Button("刷新端点列表", action: model.refreshEndpoints)
+                                    Button("复制脱敏诊断报告", action: model.copyDiagnosticReport)
+                                }
+                                .buttonStyle(.bordered)
+                                Text("Psiphon 是未配置的可选备用通道；它缺少官方凭据不是 WARP 失败的原因。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.top, 8)
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
