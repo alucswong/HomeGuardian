@@ -14,13 +14,16 @@ import (
 func runNativeWindow(addr string) bool {
 	executable, err := os.Executable()
 	if err != nil {
-		return false
+		notifyUser("HomeGuardian", "无法定位应用程序："+err.Error())
+		return true
 	}
 	helper := filepath.Join(filepath.Dir(executable), "HomeGuardianWindow")
 	if info, err := os.Stat(helper); err != nil || !info.Mode().IsRegular() {
-		return false
+		notifyUser("HomeGuardian", "原生界面组件缺失，请重新安装应用")
+		return true
 	}
 
+	ownsServer := false
 	if !panelAlive(addr) {
 		cmd := exec.Command(executable, "--serve")
 		applyHidden(cmd)
@@ -28,11 +31,14 @@ func runNativeWindow(addr string) bool {
 			notifyUser("HomeGuardian", "启动后台服务失败："+err.Error())
 			return true
 		}
+		ownsServer = true
 		for i := 0; i < 40 && !panelAlive(addr); i++ {
 			time.Sleep(250 * time.Millisecond)
 		}
 		if !panelAlive(addr) {
-			_ = cmd.Process.Kill()
+			if err := cmd.Process.Kill(); err != nil {
+				notifyUser("HomeGuardian", "停止未就绪的后台服务失败："+err.Error())
+			}
 			notifyUser("HomeGuardian", "后台服务启动超时")
 			return true
 		}
@@ -40,11 +46,15 @@ func runNativeWindow(addr string) bool {
 
 	url := "http://" + addr + "/"
 	if err := exec.Command(helper, url).Run(); err != nil {
-		stopNativeServer(addr)
+		if ownsServer {
+			stopNativeServer(addr)
+		}
 		notifyUser("HomeGuardian", "原生窗口启动失败："+err.Error())
 		return true
 	}
-	stopNativeServer(addr)
+	if ownsServer {
+		stopNativeServer(addr)
+	}
 	return true
 }
 
