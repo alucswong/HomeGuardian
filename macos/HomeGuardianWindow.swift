@@ -7,6 +7,7 @@ struct GuardianStatus: Decodable {
     let warpPct: Int?
     let warpPhase: String?
     let warpError: String?
+    let warpExitIP: String?
     let homeOn: Bool?
     let homeStarting: Bool?
     let homePct: Int?
