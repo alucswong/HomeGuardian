@@ -3,9 +3,11 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -47,6 +49,34 @@ func TestExtractKernelZipAtomic(t *testing.T) {
 	}
 }
 
+func TestExtractKernelGz(t *testing.T) {
+	dir := t.TempDir()
+	kp := filepath.Join(dir, "mihomo-darwin-arm64")
+	content := bytes.Repeat([]byte("kernel"), 1024)
+	var compressed bytes.Buffer
+	zw := gzip.NewWriter(&compressed)
+	if _, err := zw.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := extractKernelGz(compressed.Bytes(), kp); err != nil {
+		t.Fatalf("release gzip kernel: %v", err)
+	}
+	got, err := os.ReadFile(kp)
+	if err != nil || !bytes.Equal(got, content) {
+		t.Fatalf("extracted kernel mismatch: err=%v size=%d", err, len(got))
+	}
+	info, err := os.Stat(kp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Fatalf("extracted kernel is not executable: mode=%v", info.Mode().Perm())
+	}
+}
+
 func TestIsKernelCrash(t *testing.T) {
 	if !isKernelCrash(errors.New("exit status 0xc0000005")) {
 		t.Fatal("0xc0000005 应判为内核崩溃")
@@ -66,7 +96,11 @@ func TestKernelPathVersioned(t *testing.T) {
 	if !strings.Contains(kernelPath(), mihomoVersion) {
 		t.Fatalf("内核路径应带版本号绕开旧缓存: %s", kernelPath())
 	}
-	if !strings.Contains(kernelPath(), "compatible") {
+	if runtime.GOOS == "darwin" {
+		if !strings.Contains(kernelPath(), runtime.GOARCH) {
+			t.Fatalf("macOS 内核缓存路径应包含架构名: %s", kernelPath())
+		}
+	} else if !strings.Contains(kernelPath(), "compatible") {
 		t.Fatalf("内核路径应带 compatible 后缀绕开 v14 的 v3 缓存: %s", kernelPath())
 	}
 }

@@ -93,6 +93,15 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.23"
+      - name: Fetch official Mihomo kernels
+        run: |
+          mkdir -p assets
+          curl --fail --location --retry 3 \
+            -o assets/mihomo-darwin-amd64-compatible-v1.19.34.gz \
+            https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-darwin-amd64-compatible-v1.19.34.gz
+          curl --fail --location --retry 3 \
+            -o assets/mihomo-darwin-arm64-v1.19.34.gz \
+            https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-darwin-arm64-v1.19.34.gz
       - name: Test
         run: go test ./...
       - name: Build universal app and DMG
@@ -116,7 +125,8 @@ jobs:
           APP="dist/HomeGuardian.app"
           mkdir -p "$APP/Contents/MacOS" dist/dmg
           cp dist/HomeGuardian "$APP/Contents/MacOS/HomeGuardian"
-          swiftc -O -framework AppKit -framework WebKit \
+          swiftc -O -arch arm64 -arch x86_64 \
+            -framework AppKit -framework WebKit \
             macos/HomeGuardianWindow.swift \
             -o "$APP/Contents/MacOS/HomeGuardianWindow"
           cat > "$APP/Contents/Info.plist" <<PLIST

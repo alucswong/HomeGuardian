@@ -662,9 +662,10 @@ func kernelPath() string {
 	if p := externalKernelPath(); p != "" {
 		return p
 	}
-	// 带 compatible 后缀绕开 v14 的 v3 内核缓存（真机启动即崩那份）
 	name := "mihomo-" + mihomoVersion + "-compatible"
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "darwin" {
+		name = fmt.Sprintf("mihomo-%s-darwin-%s", mihomoVersion, runtime.GOARCH)
+	} else if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	return filepath.Join(guardianDir(), name)
