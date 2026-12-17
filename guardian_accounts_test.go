@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,7 @@ func fakeAccount(t *testing.T) masqueAccount {
 }
 
 func TestWarpAccountsImportExportSwitch(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("FVG_DATA_DIR", filepath.Join(t.TempDir(), "HomeIPHunter"))
 	a1 := fakeAccount(t)
 	a2 := fakeAccount(t)
 

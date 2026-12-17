@@ -37,8 +37,7 @@ func TestFirstGuideStepV29(t *testing.T) {
 
 // v29 零日志默认开；关掉写文件、切回删文件；内存日志环形上限
 func TestZeroLogV29(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	// UserCacheDir 在 Linux 走 XDG_CACHE_HOME；guardianDir 随之进临时目录
+	t.Setenv("FVG_DATA_DIR", filepath.Join(t.TempDir(), "HomeIPHunter"))
 	if !zeroLogEnabled() {
 		t.Fatal("零日志应默认开")
 	}

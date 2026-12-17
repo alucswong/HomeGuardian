@@ -9,7 +9,7 @@ import (
 
 // v27：首次打开判定、重置清数据、路径校验、后果文案、欢迎提示与危险区。
 func TestFirstRunAndResetWipe(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("FVG_DATA_DIR", filepath.Join(t.TempDir(), "HomeIPHunter"))
 
 	// 无账户 = 首次打开
 	if !isFirstRun() {

@@ -47,7 +47,7 @@ func TestDNSBootstrapNoDoHDeadlockV28(t *testing.T) {
 
 // v28：重置保留端点缓存 + 上次最快端点，卸载全删；后果文案同步说明。
 func TestResetKeepsEndpointCacheV28(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("FVG_DATA_DIR", filepath.Join(t.TempDir(), "HomeIPHunter"))
 	dir := guardianDir()
 	os.MkdirAll(dir, 0o700)
 	for _, name := range []string{"endpoints-cache.json", "warp-last-good.json", "warp-accounts.json", "endpoint.json"} {
