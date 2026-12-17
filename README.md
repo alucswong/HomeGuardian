@@ -1,6 +1,6 @@
 # 住宅守护 HomeGuardian
 
-免费住宅 IP 链式守护软件：WARP MASQUE 打底 + VPN Gate 家宽住宅出口，断线自动接上备用节点。电脑 + 安卓双平台 v0.58.0 已上线，均已真机验证。
+免费住宅 IP 链式守护软件：WARP MASQUE 打底 + VPN Gate 家宽住宅出口，断线自动接上备用节点。支持 Windows、安卓；macOS 通用版正在新增支持，尚待 Mac 真机验证。
 
 ## 🔴 免责声明
 
@@ -55,7 +55,10 @@
 
 - Windows：`CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o 住宅守护.exe .`（需先把官方 Mihomo compatible 内核包放到 `assets/`，CI 会自动拉取）
 - 安卓：`cd android-app && ./build.sh`（需 JDK 17、Android SDK、Go 与签名钥匙环境变量，见脚本注释）
-- GitHub Actions：推送 `v*` 标签或手动点 **Run workflow** 构建 Windows zip 与安卓 APK
+- macOS：GitHub Actions 构建 Intel + Apple 芯片通用 `.app` 和 `.dmg`；面板通过默认浏览器打开，首次连接会下载对应架构的 Mihomo 内核
+- GitHub Actions：推送 `v*` 标签或手动点 **Run workflow** 构建 Windows zip、安卓 APK 与 macOS DMG
+
+macOS DMG 当前未做 Apple Developer ID 签名和公证，首次打开可能需要在「系统设置 → 隐私与安全性」允许打开。系统代理支持通过 macOS 网络服务设置 HTTP/HTTPS 代理；TUN 模式需要管理员权限。
 
 ## 说明
 

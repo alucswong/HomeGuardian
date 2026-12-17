@@ -85,3 +85,59 @@ jobs:
         with:
           name: android-apk
           path: android-app/build/HomeGuardian-Android-*.apk
+
+  build-macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Test
+        run: go test ./...
+      - name: Build universal app and DMG
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            ARTIFACT_VERSION="$GITHUB_REF_NAME"
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            ARTIFACT_VERSION="dev-$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+            VERSION="0.0.0"
+          fi
+
+          mkdir -p dist
+          for ARCH in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" \
+              go build -trimpath -ldflags "-s -w" -o "dist/HomeGuardian-$ARCH" .
+          done
+          lipo -create dist/HomeGuardian-amd64 dist/HomeGuardian-arm64 \
+            -output dist/HomeGuardian
+
+          APP="dist/HomeGuardian.app"
+          mkdir -p "$APP/Contents/MacOS" dist/dmg
+          cp dist/HomeGuardian "$APP/Contents/MacOS/HomeGuardian"
+          cat > "$APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>HomeGuardian</string>
+            <key>CFBundleIdentifier</key><string>com.alucswong.HomeGuardian</string>
+            <key>CFBundleName</key><string>HomeGuardian</string>
+            <key>CFBundleDisplayName</key><string>住宅守护</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>$VERSION</string>
+            <key>CFBundleShortVersionString</key><string>$VERSION</string>
+            <key>LSUIElement</key><true/>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          plutil -lint "$APP/Contents/Info.plist"
+          cp -R "$APP" dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname "HomeGuardian" -srcfolder dist/dmg \
+            -ov -format UDZO "HomeGuardian-macOS-$ARTIFACT_VERSION.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: HomeGuardian-macOS-*.dmg

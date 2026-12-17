@@ -170,21 +170,29 @@ func applyTakeover() string {
 		note = fmt.Sprintf("仅代理端口模式：本地代理 %s（SOCKS5/HTTP），系统流量不受影响", addr)
 	case takeoverTUN:
 		if !isAdmin() {
-			sysProxyTakeover(addr)
+			proxyErr := sysProxyTakeover(addr)
 			guardian.mu.Lock()
-			guardian.sysProxyOn = true
+			guardian.sysProxyOn = proxyErr == nil
 			guardian.tunOn = false
 			guardian.mu.Unlock()
-			note = "虚拟网卡需要管理员权限：已先用系统代理接管（不断网）。点「以管理员重启」后重开连接即可用 TUN"
+			if proxyErr != nil {
+				note = fmt.Sprintf("虚拟网卡需要管理员权限，系统代理接管也失败（%v）；当前仅代理端口可用", proxyErr)
+			} else {
+				note = "虚拟网卡需要管理员权限：已先用系统代理接管（不断网）。点「以管理员重启」后重开连接即可用 TUN"
+			}
 			break
 		}
 		if err := setTunEnabled(true); err != nil {
-			sysProxyTakeover(addr)
+			proxyErr := sysProxyTakeover(addr)
 			guardian.mu.Lock()
-			guardian.sysProxyOn = true
+			guardian.sysProxyOn = proxyErr == nil
 			guardian.tunOn = false
 			guardian.mu.Unlock()
-			note = fmt.Sprintf("虚拟网卡开启失败（%v），已自动回退系统代理接管，不断网", err)
+			if proxyErr != nil {
+				note = fmt.Sprintf("虚拟网卡开启失败（%v），系统代理回退也失败（%v）；当前仅代理端口可用", err, proxyErr)
+			} else {
+				note = fmt.Sprintf("虚拟网卡开启失败（%v），已自动回退系统代理接管，不断网", err)
+			}
 			break
 		}
 		// TUN 已接管全机流量，系统代理恢复原样避免双重代理
@@ -198,12 +206,16 @@ func applyTakeover() string {
 		if guardian.tunOn {
 			setTunEnabled(false)
 		}
-		sysProxyTakeover(addr)
+		proxyErr := sysProxyTakeover(addr)
 		guardian.mu.Lock()
-		guardian.sysProxyOn = true
+		guardian.sysProxyOn = proxyErr == nil
 		guardian.tunOn = false
 		guardian.mu.Unlock()
-		note = "系统代理已接管（停止连接自动恢复）"
+		if proxyErr != nil {
+			note = fmt.Sprintf("系统代理设置失败（%v）；本地代理端口仍可手动使用：%s", proxyErr, addr)
+		} else {
+			note = "系统代理已接管（停止连接自动恢复）"
+		}
 	}
 	guardian.mu.Lock()
 	guardian.modeNote = note

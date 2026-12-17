@@ -50,7 +50,7 @@ func sysProxyRefresh() {
 }
 
 // 开启守护时自动接管系统代理，保存原设置以便恢复
-func sysProxyTakeover(addr string) {
+func sysProxyTakeover(addr string) error {
 	sysProxyMu.Lock()
 	defer sysProxyMu.Unlock()
 	if !sysProxySaved {
@@ -61,6 +61,7 @@ func sysProxyTakeover(addr string) {
 	regSet("ProxyServer", "REG_SZ", addr)
 	regSet("ProxyEnable", "REG_DWORD", "1")
 	sysProxyRefresh()
+	return nil
 }
 
 // 停止守护时恢复原系统代理设置
