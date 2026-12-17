@@ -116,6 +116,9 @@ jobs:
           APP="dist/HomeGuardian.app"
           mkdir -p "$APP/Contents/MacOS" dist/dmg
           cp dist/HomeGuardian "$APP/Contents/MacOS/HomeGuardian"
+          swiftc -O -framework AppKit -framework WebKit \
+            macos/HomeGuardianWindow.swift \
+            -o "$APP/Contents/MacOS/HomeGuardianWindow"
           cat > "$APP/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -128,7 +131,6 @@ jobs:
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleVersion</key><string>$VERSION</string>
             <key>CFBundleShortVersionString</key><string>$VERSION</string>
-            <key>LSUIElement</key><true/>
             <key>NSHighResolutionCapable</key><true/>
           </dict>
           </plist>

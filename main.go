@@ -1,8 +1,8 @@
 package main
 
 // 家宽猎手（HomeIPHunter 原型，免费家宽节点提取）
-// 无参数（双击）= 住宅守护原生窗口（Windows，WebView2 内嵌面板，单实例）；
-// 缺 WebView2 运行时回退旧流程：拉起 --serve 后台，自动开浏览器面板。
+// 无参数（双击）= 住宅守护桌面原生窗口（Windows WebView2 / macOS WebKit）；
+// 缺原生窗口运行时回退旧流程：拉起 --serve 后台，自动开浏览器面板。
 // --serve / FVG_NO_BROWSER=1（安卓壳）= 直接跑后台服务。
 
 import (
@@ -49,7 +49,7 @@ func main() {
 		}
 		return
 	}
-	// 原生窗口模式（Windows）：像正常软件一样打开自己的窗口，不开浏览器
+	// 原生窗口模式：像正常软件一样打开自己的窗口，不开浏览器
 	if runNativeWindow(addr) {
 		return
 	}
