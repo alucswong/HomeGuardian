@@ -125,10 +125,14 @@ jobs:
           APP="dist/HomeGuardian.app"
           mkdir -p "$APP/Contents/MacOS" dist/dmg
           cp dist/HomeGuardian "$APP/Contents/MacOS/HomeGuardian"
-          swiftc -O -arch arm64 -arch x86_64 \
-            -framework AppKit -framework WebKit \
-            macos/HomeGuardianWindow.swift \
-            -o "$APP/Contents/MacOS/HomeGuardianWindow"
+          for ARCH in arm64 x86_64; do
+            swiftc -O -target "$ARCH-apple-macosx13.0" \
+              -framework AppKit -framework WebKit \
+              macos/HomeGuardianWindow.swift \
+              -o "dist/HomeGuardianWindow-$ARCH"
+          done
+          lipo -create dist/HomeGuardianWindow-arm64 dist/HomeGuardianWindow-x86_64 \
+            -output "$APP/Contents/MacOS/HomeGuardianWindow"
           cat > "$APP/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
