@@ -132,12 +132,14 @@ jobs:
             <key>NSHighResolutionCapable</key><true/>
           </dict>
           </plist>
+          PLIST
           plutil -lint "$APP/Contents/Info.plist"
           cp -R "$APP" dist/dmg/
           ln -s /Applications dist/dmg/Applications
           hdiutil create -volname "HomeGuardian" -srcfolder dist/dmg \
-            -ov -format UDZO "HomeGuardian-macOS-$ARTIFACT_VERSION.dmg"
+            -ov -format UDZO "dist/HomeGuardian-macOS-$ARTIFACT_VERSION.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
-          path: HomeGuardian-macOS-*.dmg
+          path: dist/HomeGuardian-macOS-*.dmg
+          if-no-files-found: error
